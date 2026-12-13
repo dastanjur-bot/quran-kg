@@ -255,7 +255,12 @@ def main():
     mode = os.environ.get('MODE', 'daily')
     os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True)
     if mode in ('daily', 'test'):
-        today = datetime.datetime.utcnow().date()
+        # GitHub starts scheduled runs hours late, so runs start early and wait for 04:00 UTC (10:00 Bishkek)
+        now = datetime.datetime.utcnow()
+        slot = datetime.datetime.combine(now.date(), datetime.time(4, 0))
+        if now.hour >= 20:
+            slot += datetime.timedelta(days=1)
+        today = slot.date()
         day = (today - T0).days
         last = open(os.path.join(ROOT, 'last_post.txt')).read().strip() if os.path.exists(os.path.join(ROOT, 'last_post.txt')) else ''
         if mode == 'daily' and (day < 0 or day % 2):
@@ -264,6 +269,11 @@ def main():
         if mode == 'daily' and last.startswith(today.isoformat()):
             print('already posted today', today)
             return
+        wait = (slot - datetime.datetime.utcnow()).total_seconds()
+        if mode == 'daily' and wait > 0:
+            print('waiting', int(wait), 's until', slot)
+            import time
+            time.sleep(wait)
         c = tawhid()
         n, a, ref, ar, kg, name = c[(max(day, 0) // 2) % len(c)]
         p = os.path.join(ROOT, 'out', f'ayah_{n}_{ref}.jpg')
