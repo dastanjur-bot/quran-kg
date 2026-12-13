@@ -1,8 +1,12 @@
 name: Daily ayah
 on:
   schedule:
-    - cron: '7 4 * * *'    # 04:07 UTC = 10:07 Bishkek (every other day is decided in daily.py)
-    - cron: '37 6 * * *'   # backup run if GitHub skipped/delayed the first one (no double posts)
+    # GitHub often starts scheduled runs many hours late, so three early runs start
+    # before the slot; the first one waits until 04:00 UTC (= 10:00 Bishkek) and posts,
+    # the others see last_post.txt and skip. Every-other-day is decided in daily.py.
+    - cron: '0 23 * * *'
+    - cron: '0 1 * * *'
+    - cron: '30 3 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -18,8 +22,10 @@ permissions:
 jobs:
   post:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+      - run: git pull --ff-only origin main || true
       - run: sudo apt-get update && sudo apt-get install -y libraqm0
       - run: pip install pillow requests
       - run: python tools/daily.py
